@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Tools - Merge, Split & More</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .tool-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+            cursor: pointer;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .tool-card.active {
+            border: 3px solid #667eea;
+        }
+
+        .tool-icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+        }
+
+        .tool-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .tool-card p {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .workspace {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: none;
+        }
+
+        .workspace.active {
+            display: block;
+        }
+
+        .file-upload {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .file-upload:hover {
+            background: #f8f9ff;
+            border-color: #764ba2;
+        }
+
+        .file-upload.dragover {
+            background: #f0f4ff;
+            border-color: #667eea;
+            transform: scale(1.02);
+        }
+
+        .file-upload input {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .file-list {
+            margin-top: 20px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .file-size {
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+        }
+
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .page-range {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .page-range input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            width: 100px;
+        }
+
+        .progress {
+            width: 100%;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .back-button {
+            margin-bottom: 20px;
+        }
+
+        select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .preview-item {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            cursor: move;
+        }
+
+        .preview-item.selected {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .page-number {
+            margin-top: 8px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .tools-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .page-range {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 PDF Tools</h1>
+            <p class="subtitle">Merge, Split, Rotate, and Extract - All in your browser</p>
+        </header>
+
+        <div class="tools-grid" id="toolsGrid">
+            <div class="tool-card" data-tool="merge">
+                <div class="tool-icon">🔗</div>
+                <h3>Merge PDFs</h3>
+                <p>Combine multiple PDF files into a single document</p>
+            </div>
+
+            <div class="tool-card" data-tool="split">
+                <div class="tool-icon">✂️</div>
+                <h3>Split PDF</h3>
+                <p>Extract specific pages or split into separate files</p>
+            </div>
+
+            <div class="tool-card" data-tool="rotate">
+                <div class="tool-icon">🔄</div>
+                <h3>Rotate Pages</h3>
+                <p>Rotate pages clockwise or counterclockwise</p>
+            </div>
+
+            <div class="tool-card" data-tool="extract">
+                <div class="tool-icon">📑</div>
+                <h3>Extract Pages</h3>
+                <p>Extract specific pages into a new PDF</p>
+            </div>
+        </div>
+
+        <!-- Merge Workspace -->
+        <div class="workspace" id="mergeWorkspace">
+            <button class="btn-secondary back-button" onclick="goBack()">← Back to Tools</button>
+            <h2>Merge PDFs</h2>
+            <div class="message" id="mergeMessage"></div>
+            
+            <div class="file-upload" id="mergeUpload">
+                <div class="upload-icon">📤</div>
+                <h3>Click or drag files to upload</h3>
+                <p>Upload multiple PDF files to merge</p>
+                <input type="file" id="mergeInput" multiple accept=".pdf">
+            </div>
+
+            <div class="file-list" id="mergeFileList"></div>
+
+            <div class="controls">
+                <button class="btn-primary" onclick="mergePDFs()">Merge PDFs</button>
+                <button class="btn-secondary" onclick="clearFiles('merge')">Clear All</button>
+            </div>
+            <div class="progress"><div class="progress-bar"></div></div>
+        </div>
+
+        <!-- Split Workspace -->
+        <div class="workspace" id="splitWorkspace">
+            <button class="btn-secondary back-button" onclick="goBack()">← Back to Tools</button>
+            <h2>Split PDF</h2>
+            <div class="message" id="splitMessage"></div>
+            
+            <div class="file-upload" id="splitUpload">
+                <div class="upload-icon">📤</div>
+                <h3>Click or drag a file to upload</h3>
+                <p>Upload a PDF file to split</p>
+                <input type="file" id="splitInput" accept=".pdf">
+            </div>
+
+            <div class="file-list" id="splitFileList"></div>
+
+            <div class="controls">
+                <div class="page-range">
+                    <label>Split mode:</label>
+                    <select id="splitMode">
+                        <option value="pages">Custom pages</option>
+                        <option value="all">All pages separately</option>
+                        <option value="range">Page range</option>
+                    </select>
+                </div>
+                <div class="page-range" id="customPages" style="display: none;">
+                    <label>Pages (e.g., 1,3,5-7):</label>
+                    <input type="text" id="pageNumbers" placeholder="1,3,5-7">
+                </div>
+                <div class="page-range" id="rangePages" style="display: none;">
+                    <label>From:</label>
+                    <input type="number" id="pageFrom" min="1" placeholder="1">
+                    <label>To:</label>
+                    <input type="number" id="pageTo" min="1" placeholder="10">
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-primary" onclick="splitPDF()">Split PDF</button>
+                <button class="btn-secondary" onclick="clearFiles('split')">Clear</button>
+            </div>
+            <div class="progress"><div class="progress-bar"></div></div>
+        </div>
+
+        <!-- Rotate Workspace -->
+        <div class="workspace" id="rotateWorkspace">
+            <button class="btn-secondary back-button" onclick="goBack()">← Back to Tools</button>
+            <h2>Rotate Pages</h2>
+            <div class="message" id="rotateMessage"></div>
+            
+            <div class="file-upload" id="rotateUpload">
+                <div class="upload-icon">📤</div>
+                <h3>Click or drag a file to upload</h3>
+                <p>Upload a PDF file to rotate pages</p>
+                <input type="file" id="rotateInput" accept=".pdf">
+            </div>
+
+            <div class="file-list" id="rotateFileList"></div>
+
+            <div class="controls">
+                <div class="page-range">
+                    <label>Rotation:</label>
+                    <select id="rotationAngle">
+                        <option value="90">90° Clockwise</option>
+                        <option value="180">180°</option>
+                        <option value="270">90° Counter-clockwise</option>
+                    </select>
+                </div>
+                <div class="page-range">
+                    <label>Apply to:</label>
+                    <select id="rotationScope">
+                        <option value="all">All pages</option>
+                        <option value="custom">Specific pages</option>
+                    </select>
+                </div>
+                <div class="page-range" id="rotateCustomPages" style="display: none;">
+                    <label>Pages (e.g., 1,3,5-7):</label>
+                    <input type="text" id="rotatePageNumbers" placeholder="1,3,5-7">
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-primary" onclick="rotatePDF()">Rotate PDF</button>
+                <button class="btn-secondary" onclick="clearFiles('rotate')">Clear</button>
+            </div>
+            <div class="progress"><div class="progress-bar"></div></div>
+        </div>
+
+        <!-- Extract Workspace -->
+        <div class="workspace" id="extractWorkspace">
+            <button class="btn-secondary back-button" onclick="goBack()">← Back to Tools</button>
+            <h2>Extract Pages</h2>
+            <div class="message" id="extractMessage"></div>
+            
+            <div class="file-upload" id="extractUpload">
+                <div class="upload-icon">📤</div>
+                <h3>Click or drag a file to upload</h3>
+                <p>Upload a PDF file to extract pages</p>
+                <input type="file" id="extractInput" accept=".pdf">
+            </div>
+
+            <div class="file-list" id="extractFileList"></div>
+
+            <div class="controls">
+                <div class="page-range">
+                    <label>Pages to extract (e.g., 1,3,5-7):</label>
+                    <input type="text" id="extractPageNumbers" placeholder="1,3,5-7">
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-primary" onclick="extractPages()">Extract Pages</button>
+                <button class="btn-secondary" onclick="clearFiles('extract')">Clear</button>
+            </div>
+            <div class="progress"><div class="progress-bar"></div></div>
+        </div>
+    </div>
+
+    <script>
+        const { PDFDocument } = PDFLib;
+
+        let mergeFiles = [];
+        let splitFile = null;
+        let rotateFile = null;
+        let extractFile = null;
+
+        // Setup drag and drop and click handlers
+        function setupUpload(uploadId, inputId, callback) {
+            const upload = document.getElementById(uploadId);
+            const input = document.getElementById(inputId);
+
+            upload.addEventListener('click', () => input.click());
+            
+            upload.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                upload.classList.add('dragover');
+            });
+
+            upload.addEventListener('dragleave', () => {
+                upload.classList.remove('dragover');
+            });
+
+            upload.addEventListener('drop', (e) => {
+                e.preventDefault();
+                upload.classList.remove('dragover');
+                const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+                callback(files);
+            });
+
+            input.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files);
+                callback(files);
+            });
+        }
+
+        // Initialize all uploads
+        setupUpload('mergeUpload', 'mergeInput', (files) => {
+            mergeFiles = [...mergeFiles, ...files];
+            displayMergeFiles();
+        });
+
+        setupUpload('splitUpload', 'splitInput', (files) => {
+            splitFile = files[0];
+            displaySplitFile();
+        });
+
+        setupUpload('rotateUpload', 'rotateInput', (files) => {
+            rotateFile = files[0];
+            displayRotateFile();
+        });
+
+        setupUpload('extractUpload', 'extractInput', (files) => {
+            extractFile = files[0];
+            displayExtractFile();
+        });
+
+        // Display functions
+        function displayMergeFiles() {
+            const list = document.getElementById('mergeFileList');
+            list.innerHTML = mergeFiles.map((file, index) => `
+                <div class="file-item">
+                    <div class="file-info">
+                        <div>📄</div>
+                        <div>
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-size">${formatFileSize(file.size)}</div>
+                        </div>
+                    </div>
+                    <div class="file-actions">
+                        ${index > 0 ? `<button class="btn-secondary btn-small" onclick="moveFile(${index}, 'up')">↑</button>` : ''}
+                        ${index < mergeFiles.length - 1 ? `<button class="btn-secondary btn-small" onclick="moveFile(${index}, 'down')">↓</button>` : ''}
+                        <button class="btn-danger btn-small" onclick="removeFile(${index})">Remove</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displaySplitFile() {
+            const list = document.getElementById('splitFileList');
+            if (splitFile) {
+                list.innerHTML = `
+                    <div class="file-item">
+                        <div class="file-info">
+                            <div>📄</div>
+                            <div>
+                                <div class="file-name">${splitFile.name}</div>
+                                <div class="file-size">${formatFileSize(splitFile.size)}</div>
+                            </div>
+                        </div>
+                        <button class="btn-danger btn-small" onclick="clearFiles('split')">Remove</button>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = '';
+            }
+        }
+
+        function displayRotateFile() {
+            const list = document.getElementById('rotateFileList');
+            if (rotateFile) {
+                list.innerHTML = `
+                    <div class="file-item">
+                        <div class="file-info">
+                            <div>📄</div>
+                            <div>
+                                <div class="file-name">${rotateFile.name}</div>
+                                <div class="file-size">${formatFileSize(rotateFile.size)}</div>
+                            </div>
+                        </div>
+                        <button class="btn-danger btn-small" onclick="clearFiles('rotate')">Remove</button>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = '';
+            }
+        }
+
+        function displayExtractFile() {
+            const list = document.getElementById('extractFileList');
+            if (extractFile) {
+                list.innerHTML = `
+                    <div class="file-item">
+                        <div class="file-info">
+                            <div>📄</div>
+                            <div>
+                                <div class="file-name">${extractFile.name}</div>
+                                <div class="file-size">${formatFileSize(extractFile.size)}</div>
+                            </div>
+                        </div>
+                        <button class="btn-danger btn-small" onclick="clearFiles('extract')">Remove</button>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = '';
+            }
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        function moveFile(index, direction) {
+            if (direction === 'up' && index > 0) {
+                [mergeFiles[index], mergeFiles[index - 1]] = [mergeFiles[index - 1], mergeFiles[index]];
+            } else if (direction === 'down' && index < mergeFiles.length - 1) {
+                [mergeFiles[index], mergeFiles[index + 1]] = [mergeFiles[index + 1], mergeFiles[index]];
+            }
+            displayMergeFiles();
+        }
+
+        function removeFile(index) {
+            mergeFiles.splice(index, 1);
+            displayMergeFiles();
+        }
+
+        function clearFiles(tool) {
+            if (tool === 'merge') {
+                mergeFiles = [];
+                displayMergeFiles();
+                document.getElementById('mergeInput').value = '';
+            } else if (tool === 'split') {
+                splitFile = null;
+                displaySplitFile();
+                document.getElementById('splitInput').value = '';
+            } else if (tool === 'rotate') {
+                rotateFile = null;
+                displayRotateFile();
+                document.getElementById('rotateInput').value = '';
+            } else if (tool === 'extract') {
+                extractFile = null;
+                displayExtractFile();
+                document.getElementById('extractInput').value = '';
+            }
+        }
+
+        // Tool navigation
+        document.querySelectorAll('.tool-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const tool = card.dataset.tool;
+                document.querySelectorAll('.workspace').forEach(w => w.classList.remove('active'));
+                document.getElementById(tool + 'Workspace').classList.add('active');
+                document.getElementById('toolsGrid').style.display = 'none';
+            });
+        });
+
+        function goBack() {
+            document.querySelectorAll('.workspace').forEach(w => w.classList.remove('active'));
+            document.getElementById('toolsGrid').style.display = 'grid';
+        }
+
+        // Show/hide custom inputs
+        document.getElementById('splitMode')?.addEventListener('change', (e) => {
+            document.getElementById('customPages').style.display = e.target.value === 'pages' ? 'flex' : 'none';
+            document.getElementById('rangePages').style.display = e.target.value === 'range' ? 'flex' : 'none';
+        });
+
+        document.getElementById('rotationScope')?.addEventListener('change', (e) => {
+            document.getElementById('rotateCustomPages').style.display = e.target.value === 'custom' ? 'flex' : 'none';
+        });
+
+        // Message helpers
+        function showMessage(id, text, type) {
+            const msg = document.getElementById(id);
+            msg.textContent = text;
+            msg.className = `message ${type}`;
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 5000);
+        }
+
+        function showProgress(show) {
+            document.querySelectorAll('.progress').forEach(p => {
+                p.style.display = show ? 'block' : 'none';
+                if (!show) p.querySelector('.progress-bar').style.width = '0%';
+            });
+        }
+
+        // Parse page numbers
+        function parsePageNumbers(input, maxPages) {
+            const pages = new Set();
+            const parts = input.split(',');
+            
+            for (let part of parts) {
+                part = part.trim();
+                if (part.includes('-')) {
+                    const [start, end] = part.split('-').map(n => parseInt(n.trim()));
+                    for (let i = start; i <= end && i <= maxPages; i++) {
+                        if (i > 0) pages.add(i - 1); // Convert to 0-indexed
+                    }
+                } else {
+                    const num = parseInt(part);
+                    if (num > 0 && num <= maxPages) pages.add(num - 1);
+                }
+            }
+            
+            return Array.from(pages).sort((a, b) => a - b);
+        }
+
+        // PDF Operations
+        async function mergePDFs() {
+            if (mergeFiles.length < 2) {
+                showMessage('mergeMessage', 'Please upload at least 2 PDF files', 'error');
+                return;
+            }
+
+            try {
+                showProgress(true);
+                const mergedPdf = await PDFDocument.create();
+
+                for (let i = 0; i < mergeFiles.length; i++) {
+                    const arrayBuffer = await mergeFiles[i].arrayBuffer();
+                    const pdf = await PDFDocument.load(arrayBuffer);
+                    const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                    pages.forEach(page => mergedPdf.addPage(page));
+                    
+                    document.querySelector('.progress-bar').style.width = 
+                        ((i + 1) / mergeFiles.length * 100) + '%';
+                }
+
+                const mergedBytes = await mergedPdf.save();
+                downloadPDF(mergedBytes, 'merged.pdf');
+                showMessage('mergeMessage', 'PDFs merged successfully!', 'success');
+                showProgress(false);
+            } catch (error) {
+                showMessage('mergeMessage', 'Error merging PDFs: ' + error.message, 'error');
+                showProgress(false);
+            }
+        }
+
+        async function splitPDF() {
+            if (!splitFile) {
+                showMessage('splitMessage', 'Please upload a PDF file', 'error');
+                return;
+            }
+
+            try {
+                showProgress(true);
+                const arrayBuffer = await splitFile.arrayBuffer();
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const pageCount = pdf.getPageCount();
+                
+                const mode = document.getElementById('splitMode').value;
+                
+                if (mode === 'all') {
+                    for (let i = 0; i < pageCount; i++) {
+                        const newPdf = await PDFDocument.create();
+                        const [page] = await newPdf.copyPages(pdf, [i]);
+                        newPdf.addPage(page);
+                        const bytes = await newPdf.save();
+                        downloadPDF(bytes, `page_${i + 1}.pdf`);
+                        
+                        document.querySelector('.progress-bar').style.width = 
+                            ((i + 1) / pageCount * 100) + '%';
+                    }
+                    showMessage('splitMessage', `Split into ${pageCount} files successfully!`, 'success');
+                } else if (mode === 'pages') {
+                    const input = document.getElementById('pageNumbers').value;
+                    const pages = parsePageNumbers(input, pageCount);
+                    
+                    if (pages.length === 0) {
+                        showMessage('splitMessage', 'Please enter valid page numbers', 'error');
+                        showProgress(false);
+                        return;
+                    }
+                    
+                    const newPdf = await PDFDocument.create();
+                    const copiedPages = await newPdf.copyPages(pdf, pages);
+                    copiedPages.forEach(page => newPdf.addPage(page));
+                    const bytes = await newPdf.save();
+                    downloadPDF(bytes, 'extracted_pages.pdf');
+                    showMessage('splitMessage', 'Pages extracted successfully!', 'success');
+                } else if (mode === 'range') {
+                    const from = parseInt(document.getElementById('pageFrom').value) - 1;
+                    const to = parseInt(document.getElementById('pageTo').value) - 1;
+                    
+                    if (isNaN(from) || isNaN(to) || from < 0 || to >= pageCount || from > to) {
+                        showMessage('splitMessage', 'Please enter a valid page range', 'error');
+                        showProgress(false);
+                        return;
+                    }
+                    
+                    const newPdf = await PDFDocument.create();
+                    const pageIndices = Array.from({length: to - from + 1}, (_, i) => from + i);
+                    const copiedPages = await newPdf.copyPages(pdf, pageIndices);
+                    copiedPages.forEach(page => newPdf.addPage(page));
+                    const bytes = await newPdf.save();
+                    downloadPDF(bytes, `pages_${from + 1}_to_${to + 1}.pdf`);
+                    showMessage('splitMessage', 'Page range extracted successfully!', 'success');
+                }
+                
+                showProgress(false);
+            } catch (error) {
+                showMessage('splitMessage', 'Error splitting PDF: ' + error.message, 'error');
+                showProgress(false);
+            }
+        }
+
+        async function rotatePDF() {
+            if (!rotateFile) {
+                showMessage('rotateMessage', 'Please upload a PDF file', 'error');
+                return;
+            }
+
+            try {
+                showProgress(true);
+                const arrayBuffer = await rotateFile.arrayBuffer();
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const pageCount = pdf.getPageCount();
+                
+                const angle = parseInt(document.getElementById('rotationAngle').value);
+                const scope = document.getElementById('rotationScope').value;
+                
+                let pagesToRotate = [];
+                if (scope === 'all') {
+                    pagesToRotate = Array.from({length: pageCount}, (_, i) => i);
+                } else {
+                    const input = document.getElementById('rotatePageNumbers').value;
+                    pagesToRotate = parsePageNumbers(input, pageCount);
+                    
+                    if (pagesToRotate.length === 0) {
+                        showMessage('rotateMessage', 'Please enter valid page numbers', 'error');
+                        showProgress(false);
+                        return;
+                    }
+                }
+                
+                const pages = pdf.getPages();
+                pagesToRotate.forEach(i => {
+                    pages[i].setRotation(pages[i].getRotation() + angle);
+                });
+                
+                const bytes = await pdf.save();
+                downloadPDF(bytes, 'rotated.pdf');
+                showMessage('rotateMessage', 'PDF rotated successfully!', 'success');
+                showProgress(false);
+            } catch (error) {
+                showMessage('rotateMessage', 'Error rotating PDF: ' + error.message, 'error');
+                showProgress(false);
+            }
+        }
+
+        async function extractPages() {
+            if (!extractFile) {
+                showMessage('extractMessage', 'Please upload a PDF file', 'error');
+                return;
+            }
+
+            try {
+                showProgress(true);
+                const arrayBuffer = await extractFile.arrayBuffer();
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const pageCount = pdf.getPageCount();
+                
+                const input = document.getElementById('extractPageNumbers').value;
+                const pages = parsePageNumbers(input, pageCount);
+                
+                if (pages.length === 0) {
+                    showMessage('extractMessage', 'Please enter valid page numbers', 'error');
+                    showProgress(false);
+                    return;
+                }
+                
+                const newPdf = await PDFDocument.create();
+                const copiedPages = await newPdf.copyPages(pdf, pages);
+                copiedPages.forEach(page => newPdf.addPage(page));
+                const bytes = await newPdf.save();
+                downloadPDF(bytes, 'extracted.pdf');
+                showMessage('extractMessage', 'Pages extracted successfully!', 'success');
+                showProgress(false);
+            } catch (error) {
+                showMessage('extractMessage', 'Error extracting pages: ' + error.message, 'error');
+                showProgress(false);
+            }
+        }
+
+        function downloadPDF(bytes, filename) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
